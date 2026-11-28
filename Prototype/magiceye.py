@@ -49,13 +49,15 @@ def make_pattern(args, width, height):
     )
 
 
-def autostereogram(depth, pattern, depth_scale, oversample=16):
+def autostereogram(depth, pattern, depth_strength, oversample=16):
     """Renders at `oversample`x width so shifts aren't rounded to whole output pixels."""
+    if not 0 < depth_strength < 1:
+        raise ValueError("depth_strength must be between 0 and 1.")
     height, width = depth.shape
     wide_depth = np.repeat(depth, oversample, axis=1)
     wide_pattern = np.repeat(pattern, oversample, axis=1)
     pattern_width = wide_pattern.shape[1]
-    separation = np.rint(pattern_width * (1 - depth_scale * wide_depth)).astype(int)
+    separation = np.rint(pattern_width * (1 - depth_strength * wide_depth)).astype(int)
     rows = np.arange(height)
     out = np.zeros((height, width * oversample, 3), dtype=np.uint8)
     for x in range(width * oversample):
@@ -77,6 +79,12 @@ def parse_args():
     parser.add_argument("--blob-size", type=float, default=6, help="largest blob radius in pixels")
     parser.add_argument("--density", type=float, default=3, help="blobs per blob-sized area; higher packs them tighter")
     parser.add_argument("--seed", type=int, default=7)
+    parser.add_argument(
+        "--depth-strength",
+        type=float,
+        default=0.45,
+        help="nearest point's shift as a fraction of the pattern width; higher pops more but is harder to view",
+    )
     return parser.parse_args()
 
 
@@ -88,7 +96,7 @@ def main():
     args.out_dir.mkdir(parents=True, exist_ok=True)
     Image.fromarray((depth * 255).astype(np.uint8)).save(args.out_dir / "depth.png")
     pattern = make_pattern(args, args.width // 9, height)
-    image = autostereogram(depth, pattern, depth_scale=0.3)
+    image = autostereogram(depth, pattern, args.depth_strength)
     Image.fromarray(image).save(args.out_dir / "magiceye.png")
     print("wrote", args.out_dir)
 
