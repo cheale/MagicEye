@@ -35,18 +35,26 @@ def gaussian_blur(image, sigma):
     return np.apply_along_axis(np.convolve, 0, rows, kernel, mode="valid")
 
 
-def make_pattern(args, width, height):
-    rng = np.random.default_rng(args.seed)
+BLOB_SIZE_RANGE = (4, 10)
+DENSITY_RANGE = (1, 3)
+
+
+def make_pattern(args, seed, width, height):
+    """Returns the pattern and a description of its settings; unset blob settings are picked from the seed."""
+    rng = np.random.default_rng(seed)
     if args.pattern == "noise":
-        return noise_pattern(width, height, rng)
-    return blob_pattern(
+        return noise_pattern(width, height, rng), f"noise, seed {seed}"
+    blob_size = args.blob_size or round(rng.uniform(*BLOB_SIZE_RANGE), 1)
+    density = args.density or round(rng.uniform(*DENSITY_RANGE), 1)
+    pattern = blob_pattern(
         width,
         height,
         rng,
         load_palettes()[args.palette],
-        args.blob_size,
-        args.density,
+        blob_size,
+        density,
     )
+    return pattern, f"{args.palette}, blob size {blob_size}, density {density}, seed {seed}"
 
 
 def autostereogram(depth, pattern, depth_strength, oversample=16):
@@ -76,9 +84,14 @@ def parse_args():
     parser.add_argument("--width", type=int, default=1200)
     parser.add_argument("--pattern", choices=["noise", "blobs"], default="blobs")
     parser.add_argument("--palette", default="ocean", help="a name from palettes.json")
-    parser.add_argument("--blob-size", type=float, default=6, help="largest blob radius in pixels")
-    parser.add_argument("--density", type=float, default=3, help="blobs per blob-sized area; higher packs them tighter")
-    parser.add_argument("--seed", type=int, default=7)
+    parser.add_argument("--blob-size", type=float, help="largest blob radius in pixels; random 4-10 if unset")
+    parser.add_argument(
+        "--density",
+        type=float,
+        help="blobs per blob-sized area; higher packs them tighter; random 1-3 if unset",
+    )
+    parser.add_argument("--seed", type=int, help="random if unset; each extra image adds 1")
+    parser.add_argument("--count", type=int, default=1, help="how many images to make from one depth map")
     parser.add_argument(
         "--depth-strength",
         type=float,
@@ -95,10 +108,12 @@ def main():
     depth = prepare_depth(estimate_depth(photo), args.width, height)
     args.out_dir.mkdir(parents=True, exist_ok=True)
     Image.fromarray((depth * 255).astype(np.uint8)).save(args.out_dir / "depth.png")
-    pattern = make_pattern(args, args.width // 9, height)
-    image = autostereogram(depth, pattern, args.depth_strength)
-    Image.fromarray(image).save(args.out_dir / "magiceye.png")
-    print("wrote", args.out_dir)
+    first_seed = args.seed if args.seed is not None else int(np.random.default_rng().integers(100000))
+    for seed in range(first_seed, first_seed + args.count):
+        pattern, settings = make_pattern(args, seed, args.width // 9, height)
+        image = autostereogram(depth, pattern, args.depth_strength)
+        Image.fromarray(image).save(args.out_dir / f"magiceye-{seed}.png")
+        print(f"wrote magiceye-{seed}.png: {settings}")
 
 
 if __name__ == "__main__":

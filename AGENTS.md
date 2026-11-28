@@ -14,8 +14,8 @@ Unless otherwise noted, follow [the standard rules](../STANDARDS.md).
 ## Prototype
 
 - `Prototype/magiceye.py` is a Python proof of concept, not the app.
-  - Run: `python Prototype/magiceye.py <photo> Prototype/out/<name>`; writes `depth.png` and `magiceye.png`.
-  - Pattern options: `--palette <name>` from `Prototype/palettes.json` (2+ colors each), `--blob-size`, `--density`, `--seed`, `--depth-strength` (0–1, default 0.45); `--pattern noise` for random dots.
+  - Run: `python Prototype/magiceye.py <photo> Prototype/out/<name>`; writes `depth.png` and `magiceye-<seed>.png`.
+  - Pattern options: `--palette <name>` from `Prototype/palettes.json` (2+ colors each), `--blob-size` (random 4–10 if unset), `--density` (random 1–3 if unset), `--seed` (random if unset), `--count` (images per run), `--depth-strength` (0–1, default 0.45); `--pattern noise` for random dots.
   - Set up a `.venv` in the repo root from `Prototype/requirements.txt`; install torch first as its header says.
   - The first run downloads the Depth Anything V2 Small model (about 100 MB) from Hugging Face.
 - Share output images with the owner as files; they view them from a laptop or phone.
