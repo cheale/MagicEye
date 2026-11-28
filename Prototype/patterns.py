@@ -35,3 +35,31 @@ def blob_pattern(width, height, rng, palette, blob_size, density):
         for copy_x in (x, x + width, x + 2 * width):
             draw.ellipse((copy_x - radius, y - radius, copy_x + radius, y + radius), fill=color)
     return np.asarray(canvas.crop((width, 0, width * 2, height)))
+
+
+def wave_pattern(width, height, rng, palette, line_width, density, max_tilt):
+    """Overlapping sine-wave lines; `max_tilt` is the largest angle in degrees from vertical."""
+    canvas = Image.new("RGB", (width * 3, height), palette[0])
+    draw = ImageDraw.Draw(canvas)
+    line_count = int(density * width * height / (line_width * height))
+    for _ in range(line_count):
+        points = wave_points(rng, width, height, line_width, max_tilt)
+        color = palette[rng.integers(len(palette))]
+        for shift in (0, width, 2 * width):
+            shifted = [(x + shift, y) for x, y in points]
+            draw.line(shifted, fill=color, width=max(1, round(line_width)), joint="curve")
+    return np.asarray(canvas.crop((width, 0, width * 2, height)))
+
+
+def wave_points(rng, width, height, line_width, max_tilt):
+    angle = np.radians(90 + rng.uniform(-max_tilt, max_tilt))
+    direction = np.array([np.cos(angle), np.sin(angle)])
+    across = np.array([-direction[1], direction[0]])
+    length = rng.uniform(0.2, 0.6) * height
+    amplitude = line_width * rng.uniform(1, 4)
+    wavelength = line_width * rng.uniform(6, 16)
+    phase = rng.uniform(0, 2 * np.pi)
+    start = np.array([rng.random() * width, rng.random() * height]) - direction * length / 2
+    steps = np.linspace(0, length, max(2, int(length / 2)))
+    offsets = amplitude * np.sin(2 * np.pi * steps / wavelength + phase)
+    return [tuple(start + direction * t + across * o) for t, o in zip(steps, offsets)]
