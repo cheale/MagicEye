@@ -27,3 +27,14 @@ What the proof of concept has taught us so far (2026-11-28).
   - Saving depth as an 8-bit image limited it to 256 levels; keep it full precision until rendering.
 - Current settings: 1200px wide output, pattern width 1/9 of the image, max depth shift 30% of the pattern width, 2px blur on the depth map.
 - Viewing: wall-eyed (look through the screen). The owner could see every object in the tabletop test.
+
+## Patterns
+
+- **Blobs** (overlapping sharp circles) look far better than random dots and still view well.
+  - Blob size 4–10 and density 1–3 all looked fine on the clocktower, so unset values are random in those ranges. Runs look similar to each other (#3).
+  - Soft blob edges weren't useful; patterns stay sharp.
+- **Depth strength** 0.45 (nearest point shifts 45% of the pattern width) popped more than 0.3 and was still easy to view.
+- **Palettes stay manual** in `palettes.json`. Extracting them from the photo didn't look good, even after adding variety (one color per hue family) and color-wheel harmony; palette design is a separate problem from magic eyes (#4).
+- **Straight vertical stripes** work in 3D but give the shape away: every row matches, so objects show as visible kinks in the stripes. Lines running left to right give the eyes nothing to match.
+- **Wavy lines** (short sine waves, mostly vertical or at mixed angles) avoid the giveaway; not yet judged.
+- **Classic posters** used busy, colorful textures, often themed to the hidden object (leaves, flowers, marbling, mosaics, swirls). Research found 1/f (pink) noise is the best base for fast lock-in and fine depth: [Depth Perception in Autostereograms: 1/f-Noise is Best](https://arxiv.org/pdf/1506.05036).
