@@ -1,11 +1,13 @@
 """Estimate depth from a photo and render a wall-eyed autostereogram."""
-import sys
+import argparse
 from pathlib import Path
 
 import numpy as np
 import torch
 from PIL import Image
 from transformers import pipeline
+
+from patterns import blob_pattern, load_palettes, noise_pattern
 
 
 def estimate_depth(photo):
@@ -18,6 +20,11 @@ def estimate_depth(photo):
     return (depth - depth.min()) / (depth.max() - depth.min())  # 1 = near
 
 
+def prepare_depth(depth, width, height):
+    depth_image = Image.fromarray(depth, mode="F").resize((width, height), Image.BICUBIC)
+    return np.clip(gaussian_blur(np.asarray(depth_image), sigma=2), 0, 1)
+
+
 def gaussian_blur(image, sigma):
     radius = int(3 * sigma)
     offsets = np.arange(-radius, radius + 1)
@@ -28,9 +35,18 @@ def gaussian_blur(image, sigma):
     return np.apply_along_axis(np.convolve, 0, rows, kernel, mode="valid")
 
 
-def random_dot_pattern(width, height, rng):
-    noise = rng.random((height, width, 3))
-    return (noise * 255).astype(np.uint8)
+def make_pattern(args, width, height):
+    rng = np.random.default_rng(args.seed)
+    if args.pattern == "noise":
+        return noise_pattern(width, height, rng)
+    return blob_pattern(
+        width,
+        height,
+        rng,
+        load_palettes()[args.palette],
+        args.blob_size,
+        args.density,
+    )
 
 
 def autostereogram(depth, pattern, depth_scale, oversample=16):
@@ -51,20 +67,31 @@ def autostereogram(depth, pattern, depth_scale, oversample=16):
     return np.asarray(Image.fromarray(out).resize((width, height), Image.LANCZOS))
 
 
-def main(photo_path, out_dir, width=1200):
-    photo = Image.open(photo_path).convert("RGB")
-    depth = estimate_depth(photo)
-    height = round(width * photo.height / photo.width)
-    depth_image = Image.fromarray(depth, mode="F").resize((width, height), Image.BICUBIC)
-    smooth_depth = np.clip(gaussian_blur(np.asarray(depth_image), sigma=2), 0, 1)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    Image.fromarray((smooth_depth * 255).astype(np.uint8)).save(out_dir / "depth.png")
-    rng = np.random.default_rng(7)
-    pattern = random_dot_pattern(width // 9, height, rng)
-    image = autostereogram(smooth_depth, pattern, depth_scale=0.3)
-    Image.fromarray(image).save(out_dir / "magiceye.png")
-    print("wrote", out_dir)
+def parse_args():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("photo", type=Path)
+    parser.add_argument("out_dir", type=Path)
+    parser.add_argument("--width", type=int, default=1200)
+    parser.add_argument("--pattern", choices=["noise", "blobs"], default="blobs")
+    parser.add_argument("--palette", default="ocean", help="a name from palettes.json")
+    parser.add_argument("--blob-size", type=float, default=6, help="largest blob radius in pixels")
+    parser.add_argument("--density", type=float, default=3, help="blobs per blob-sized area; higher packs them tighter")
+    parser.add_argument("--seed", type=int, default=7)
+    return parser.parse_args()
+
+
+def main():
+    args = parse_args()
+    photo = Image.open(args.photo).convert("RGB")
+    height = round(args.width * photo.height / photo.width)
+    depth = prepare_depth(estimate_depth(photo), args.width, height)
+    args.out_dir.mkdir(parents=True, exist_ok=True)
+    Image.fromarray((depth * 255).astype(np.uint8)).save(args.out_dir / "depth.png")
+    pattern = make_pattern(args, args.width // 9, height)
+    image = autostereogram(depth, pattern, depth_scale=0.3)
+    Image.fromarray(image).save(args.out_dir / "magiceye.png")
+    print("wrote", args.out_dir)
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]), Path(sys.argv[2]))
+    main()
